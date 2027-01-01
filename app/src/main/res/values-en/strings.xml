@@ -634,4 +634,5 @@
     <string name="osd_tunnel">Tunnel</string>
     <string name="osd_preload">Preload</string>
     <string name="osd_cache">Cache</string>
+    <string name="detail_inline_fullscreen">Fullscreen</string>
 </resources>

@@ -50,6 +50,7 @@ internal fun DetailContent(
     activity: DetailActivity,
     vm: DetailViewModel,
     listState: LazyListState,
+    inlinePlayback: Boolean,
     onPosterPic: (String) -> Unit,
     onSeed: (Int?) -> Unit,
 ) {
@@ -75,28 +76,44 @@ internal fun DetailContent(
         contentPadding = PaddingValues(bottom = 32.dp),
     ) {
         item(key = "hero") {
-            DetailHero(
-                title = info.name ?: "TVBox",
-                altTitle = info.en,
-                picture = info.pic,
-                year = info.year,
-                area = info.area,
-                type = info.type,
-                note = info.note,
-                description = description,
-                collected = collected,
-                followed = followRecord != null,
-                onPosterPic = onPosterPic,
-                onSeed = onSeed,
-                onBack = { activity.onBackPressedDispatcher.onBackPressed() },
-                onPlay = { vm.onPlayRequested(DetailPlaybackEntry.PlayCapsule) },
-                onMusic = { activity.openMusicPlayer() },
-                onCast = { activity.openCast() },
-                onCollect = { vm.toggleCollect() },
-                onFollow = { followScheduleOpen = true },
-                vm = vm,
-                rollPaused = heroRollPaused,
-            )
+            if (inlinePlayback) {
+                CompactDetailHeader(
+                    title = info.name ?: "TVBox",
+                    altTitle = info.en,
+                    picture = info.pic,
+                    year = info.year,
+                    area = info.area,
+                    type = info.type,
+                    description = description,
+                    collected = collected,
+                    onCollect = { vm.toggleCollect() },
+                    onCast = { activity.openCast() },
+                    vm = vm,
+                )
+            } else {
+                DetailHero(
+                    title = info.name ?: "TVBox",
+                    altTitle = info.en,
+                    picture = info.pic,
+                    year = info.year,
+                    area = info.area,
+                    type = info.type,
+                    note = info.note,
+                    description = description,
+                    collected = collected,
+                    followed = followRecord != null,
+                    onPosterPic = onPosterPic,
+                    onSeed = onSeed,
+                    onBack = { activity.onBackPressedDispatcher.onBackPressed() },
+                    onPlay = { vm.onPlayRequested(DetailPlaybackEntry.PlayCapsule) },
+                    onMusic = { activity.openMusicPlayer() },
+                    onCast = { activity.openCast() },
+                    onCollect = { vm.toggleCollect() },
+                    onFollow = { followScheduleOpen = true },
+                    vm = vm,
+                    rollPaused = heroRollPaused,
+                )
+            }
         }
 
         if (episodes.isNotEmpty()) {

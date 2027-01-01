@@ -263,6 +263,11 @@ internal class PlayerActionsDelegate(private val host: VideoPlayerController) : 
     }
 
     override fun onBackClicked() {
+        // 详情页顶部小窗：左上角叉号直接关闭小窗回到详情页，
+        // 避免控制条可见时被播放器“先隐藏控制条并返回已消费”的逻辑吞掉本次点击。
+        (host.playerActivity() as? com.github.avbox.osc.ui.DetailActivity)
+            ?.onInlineCloseRequested()
+            ?.let { if (it) return }
         host.state.updateIsClickBackBtn(host.state.controlsVisible && !host.state.previewMode)
         (host.playerActivity() as? ComponentActivity)?.onBackPressedDispatcher?.onBackPressed()
     }

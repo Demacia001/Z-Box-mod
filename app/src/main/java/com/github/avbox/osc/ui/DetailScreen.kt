@@ -9,11 +9,14 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -87,6 +90,7 @@ fun DetailScreen(activity: DetailActivity, vm: DetailViewModel) {
     val menuContext = LocalContext.current
     val pageState by vm.pageState.collectAsState()
     val full by vm.fullScreen.collectAsState()
+    val inlinePlayback by vm.inlinePlayback.collectAsState()
     val rotating by vm.rotating.collectAsState()
     val playSignal by vm.playSignal.collectAsState()
     val enteringFullscreen by vm.enteringFullscreen.collectAsState()
@@ -117,12 +121,20 @@ fun DetailScreen(activity: DetailActivity, vm: DetailViewModel) {
         configuration.screenWidthDp,
         configuration.screenHeightDp,
     )
-    LaunchedEffect(heroGone, flatHero) { activity.setStatusBarIconsLight(heroGone && !flatHero) }
-
     val isLandscapeNow = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     val fullBox = DetailFullScreenFrame.fullBox(rotating, full, isLandscapeNow)
     val inTransition = enteringFullscreen || exitingFullscreen
     var slideWidthPx by remember { mutableFloatStateOf(0f) }
+
+    // 顶部内嵌小窗：小窗播放中、非全屏、非转场且竖屏时成立（横屏仍走全屏）。
+    val inlinePlayer = inlinePlayback && !full && !fullBox && !inTransition && !isLandscapeNow
+
+    LaunchedEffect(heroGone, flatHero, inlinePlayer) {
+        activity.setStatusBarIconsLight(heroGone && !flatHero && !inlinePlayer)
+    }
+    LaunchedEffect(inlinePlayback) {
+        if (inlinePlayback) listState.scrollToItem(0)
+    }
 
     val container = activity.playContainer
     val scope = rememberCoroutineScope()
@@ -249,6 +261,8 @@ fun DetailScreen(activity: DetailActivity, vm: DetailViewModel) {
                 .onSizeChanged { slideWidthPx = it.width.toFloat() }
                 .background(MaterialTheme.colorScheme.surface),
         ) {
+            // 顶部小窗播放时详情区使用纯色底，避免模糊海报背景让紧凑信息行文字对比不足；退出小窗后恢复海报背景。
+            if (!inlinePlayer) {
             if (flatHero) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     Box(modifier = Modifier.fillMaxSize().layerBackdrop(pageBackdrop)) {
@@ -290,6 +304,7 @@ fun DetailScreen(activity: DetailActivity, vm: DetailViewModel) {
                     },
                 )
             }
+            }
 
             Box(
                 modifier = Modifier
@@ -321,18 +336,33 @@ fun DetailScreen(activity: DetailActivity, vm: DetailViewModel) {
 
                         is DetailViewModel.PageState.Ready -> {
                             CompositionLocalProvider(LocalTopBarGlassBackdrop provides pageBackdrop) {
-                                DetailContent(
-                                    activity = activity,
-                                    vm = vm,
-                                    listState = listState,
-                                    onPosterPic = { backdropPic = it },
-                                    onSeed = { argb -> if (argb != null) backdropSeed = argb },
-                                )
+                                Column(modifier = Modifier.fillMaxSize()) {
+                                    // 与悬浮播放器小窗同尺寸的黑色占位，把详情内容下推，避免被遮挡。
+                                    if (inlinePlayer) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .background(Color.Black)
+                                                .statusBarsPadding()
+                                                .aspectRatio(16f / 9f),
+                                        )
+                                    }
+                                    Box(modifier = Modifier.weight(1f).fillMaxSize()) {
+                                        DetailContent(
+                                            activity = activity,
+                                            vm = vm,
+                                            listState = listState,
+                                            inlinePlayback = inlinePlayer,
+                                            onPosterPic = { backdropPic = it },
+                                            onSeed = { argb -> if (argb != null) backdropSeed = argb },
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
                 }
-                if (!fullBox || exitingFullscreen) {
+                if (!inlinePlayer && (!fullBox || exitingFullscreen)) {
                     DetailTopScrim(
                         modifier = Modifier.align(Alignment.TopCenter),
                         alpha = if (flatHero) 1f else 1f - heroProgress,
@@ -344,9 +374,23 @@ fun DetailScreen(activity: DetailActivity, vm: DetailViewModel) {
             if (playerContainer != null) {
                 Box(
                     modifier = Modifier
-                        .fillMaxSize()
+                        .then(
+                            if (inlinePlayer) {
+                                Modifier
+                                    .fillMaxWidth()
+                                    .background(Color.Black)
+                                    .statusBarsPadding()
+                                    .aspectRatio(16f / 9f)
+                            } else {
+                                Modifier.fillMaxSize()
+                            },
+                        )
                         .offset {
-                            IntOffset(((1f - slideProgress()) * slideWidthPx).toInt(), 0)
+                            IntOffset(
+                                if (inlinePlayer) 0
+                                else ((1f - slideProgress()) * slideWidthPx).toInt(),
+                                0,
+                            )
                         },
                 ) {
                     AndroidView(

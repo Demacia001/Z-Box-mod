@@ -102,6 +102,12 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
     val exitingFullscreen = _exitingFullscreen.asStateFlow()
     private val _playSignal = MutableStateFlow(0)
     val playSignal = _playSignal.asStateFlow()
+    private val _inlinePlayback = MutableStateFlow(false)
+    val inlinePlayback = _inlinePlayback.asStateFlow()
+
+    fun closeInlinePlayback() {
+        _inlinePlayback.value = false
+    }
     private val _collected = MutableStateFlow(false)
     val collected = _collected.asStateFlow()
     private val _follow = MutableStateFlow<VodFollow?>(null)
@@ -475,6 +481,7 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
     }
 
     private fun resetContentState() {
+        closeInlinePlayback()
         publishVodInfo(null)
         switchSnapshot = null
         firstsourceKey = ""
@@ -494,7 +501,11 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
         resetEngineState(keepChips = false)
     }
 
-    fun onFullScreenToggleRequested(requested: Boolean, facts: DetailPlaybackFacts) {
+    fun onFullScreenToggleRequested(
+        requested: Boolean,
+        facts: DetailPlaybackFacts,
+        keepPlaying: Boolean = false,
+    ) {
         if (requested) {
             val reason = DetailFullScreenGate.refusalReason(
                 _pageState.value,
@@ -510,7 +521,12 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
         }
         val next = DetailFullScreenSlide.exit(slideState()) ?: return
         applySlideState(next)
-        Thunder.cancelPendingParse()
+        if (keepPlaying) {
+            // 手机端从全屏返回顶部小窗：播放不中断，仅收起全屏 UI。
+            _inlinePlayback.value = true
+        } else {
+            Thunder.cancelPendingParse()
+        }
         _rotating.value = DetailPlaybackCommands.exitFullScreenState(facts).second
     }
 
@@ -539,17 +555,40 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
             _toastEvent.tryEmit(str(R.string.detail_no_playable_content))
             return
         }
-        applyPlaybackEntry(entry)
+        // 平板 / 折叠屏（最小宽度 >= 600dp）不启用顶部小窗，统一走原有全屏播放。
+        val effective = if (!inlinePlaybackAllowed() &&
+            (entry == DetailPlaybackEntry.Inline || entry == DetailPlaybackEntry.PlayCapsule)
+        ) {
+            DetailPlaybackEntry.Episode
+        } else {
+            entry
+        }
+        applyPlaybackEntry(effective)
+    }
+
+    /** 仅手机尺寸（最小宽度 < 600dp）启用详情页顶部小窗。 */
+    private fun inlinePlaybackAllowed(): Boolean {
+        val smallestWidthDp = AppContextHolder.context()
+            ?.resources?.configuration?.smallestScreenWidthDp ?: return true
+        return WindowSize.shouldLockPortrait(smallestWidthDp)
     }
 
     internal fun applyPlaybackEntry(entry: DetailPlaybackEntry, resumable: Boolean = false) {
         val plan = DetailPlaybackPolicy.plan(entry, resumable)
+        if (entry == DetailPlaybackEntry.Inline || entry == DetailPlaybackEntry.PlayCapsule) {
+            _inlinePlayback.value = true
+        }
         if (plan.enterFullScreen) enterFullscreen()
         if (plan.startPlayback) _playSignal.value += 1
     }
 
     private fun enterFullscreen() {
-        val next = DetailFullScreenSlide.enter(slideState()) ?: return
+        val next = if (_inlinePlayback.value) {
+            DetailFullScreenSlide.enterInline(slideState())
+        } else {
+            DetailFullScreenSlide.enter(slideState())
+        }
+        next ?: return
         applySlideState(next)
     }
 
@@ -1082,7 +1121,9 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
         if (position < 0 || position >= list.size) return
         if (position != manualLineSwitchTargetIndex) manualLineSwitchPending = false
         commitVodInfo(info.copy(playIndex = position))
-        onPlayRequested(DetailPlaybackEntry.Episode)
+        // 全屏选集面板中换集保持全屏；详情页（含顶部小窗）选集一律留在小窗。
+        val entry = if (_fullScreen.value) DetailPlaybackEntry.Episode else DetailPlaybackEntry.Inline
+        onPlayRequested(entry)
     }
 
     fun onFlagClick(flagName: String) {

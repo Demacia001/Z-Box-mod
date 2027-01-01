@@ -99,18 +99,29 @@ class DetailActivity : BaseActivity(), PageHost {
                 val container = playContainer
                 if (vm.enteringFullscreen.value) {
                     vm.cancelEntrySlide()
-                    container?.stopForExitFullscreen()
+                    if (!vm.inlinePlayback.value) container?.stopForExitFullscreen()
                     return
                 }
                 if (vm.exitingFullscreen.value) return
                 if (vm.fullScreen.value) {
-                    if (container != null && container.onBackPressed()) return
-                    if (DetailPlaybackPolicy.plan(DetailPlaybackEntry.ExitFullscreen).stopPlayback) {
+                    // 手机竖屏：全屏返回顶部小窗并继续播放；平板/横屏仍按旧逻辑停止播放并退出全屏。
+                    val keepPlaying = container?.hasClaimedPlayback() == true &&
+                        WindowSize.shouldLockPortrait(resources.configuration.smallestScreenWidthDp)
+                    if (keepPlaying) {
+                        container?.uiState()?.clearOverlays()
+                    } else {
+                        if (container?.onBackPressed() == true) return
                         container?.stopForExitFullscreen()
                     }
-                    vm.onFullScreenToggleRequested(false, playbackFacts())
-                    container?.hideTipOnUiThread()
+                    vm.onFullScreenToggleRequested(false, playbackFacts(), keepPlaying = keepPlaying)
+                    if (!keepPlaying) container?.hideTipOnUiThread()
                 } else {
+                    if (vm.inlinePlayback.value) {
+                        // 小窗态返回/叉号：直接关闭小窗并停止播放、留在详情页；再按一次才退出页面。
+                        // 小窗已隐藏弹幕/字幕/音轨等面板入口，选集等底部弹层会由其自身返回回调优先处理，不会走到这里。
+                        closeInlinePlayer()
+                        return
+                    }
                     if (vm.backToPreviousTarget()) {
                         pendingEpisodeSync = false
                         return
@@ -339,6 +350,38 @@ class DetailActivity : BaseActivity(), PageHost {
         if (!pendingEpisodeSync) return
         pendingEpisodeSync = false
         vm.syncEpisodeAfterMusicReturn()
+    }
+
+    /** 详情页顶部小窗点击“全屏”按钮：展开为现有全屏播放模式。 */
+    fun expandInlinePlayer() {
+        vm.onFullScreenToggleRequested(true, playbackFacts())
+        if (vm.fullScreen.value) applyFullscreen(true)
+    }
+
+    /**
+     * 播放器左上角叉号调用：顶部小窗播放中时直接关闭小窗并停止播放、留在详情页。
+     * @return true 表示已按“关闭小窗”处理；false 表示当前不是小窗态（如全屏/普通预览），交由通用返回逻辑。
+     */
+    fun onInlineCloseRequested(): Boolean {
+        // 全屏进入/退出转场进行中时交给返回回调的转场分支处理，避免与全屏动画竞争。
+        if (!vm.inlinePlayback.value || vm.fullScreen.value ||
+            vm.enteringFullscreen.value || vm.exitingFullscreen.value
+        ) {
+            return false
+        }
+        closeInlinePlayer()
+        return true
+    }
+
+    /** 关闭顶部小窗：收起播放器覆盖层、停止播放并退出小窗状态，详情页保持在当前位置。 */
+    private fun closeInlinePlayer() {
+        val container = playContainer
+        container?.uiState()?.let {
+            it.clearOverlays()
+            it.updateIsClickBackBtn(false)
+        }
+        container?.stopForExitFullscreen()
+        vm.closeInlinePlayback()
     }
 
     fun applyFullscreen(full: Boolean) {

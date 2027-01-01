@@ -634,4 +634,5 @@
     <string name="osd_tunnel">隧道</string>
     <string name="osd_preload">预载</string>
     <string name="osd_cache">缓存</string>
+    <string name="detail_inline_fullscreen">全屏</string>
 </resources>
