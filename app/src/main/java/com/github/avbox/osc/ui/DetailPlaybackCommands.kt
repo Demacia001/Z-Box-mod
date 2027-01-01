@@ -43,6 +43,14 @@ internal object DetailFullScreenSlide {
         if (state.fullScreen || state.entering) null
         else state.copy(entering = true, exiting = false)
 
+    /**
+     * 从详情页顶部小窗直接展开为全屏：播放器本就在屏幕内，无需右侧滑入动画，
+     * 直接落为全屏态（系统栏 / 方向 / 控件由 Activity 侧联动）。
+     */
+    fun enterInline(state: DetailFullScreenSlideState): DetailFullScreenSlideState? =
+        if (state.fullScreen || state.exiting) null
+        else state.copy(fullScreen = true, entering = false, exiting = false)
+
     fun exit(state: DetailFullScreenSlideState): DetailFullScreenSlideState? =
         if (state.exiting || (!state.fullScreen && !state.entering)) null
         else state.copy(fullScreen = false, entering = false, exiting = true)

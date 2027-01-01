@@ -90,4 +90,5 @@
     <string name="tab_following">追劇</string>
     <string name="tab_mine">我的</string>
     <string name="following_empty">暫無追劇</string>
+    <string name="detail_inline_fullscreen">全螢幕</string>
 </resources>

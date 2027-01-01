@@ -99,18 +99,30 @@ class DetailActivity : BaseActivity(), PageHost {
                 val container = playContainer
                 if (vm.enteringFullscreen.value) {
                     vm.cancelEntrySlide()
-                    container?.stopForExitFullscreen()
+                    if (!vm.inlinePlayback.value) container?.stopForExitFullscreen()
                     return
                 }
                 if (vm.exitingFullscreen.value) return
                 if (vm.fullScreen.value) {
-                    if (container != null && container.onBackPressed()) return
-                    if (DetailPlaybackPolicy.plan(DetailPlaybackEntry.ExitFullscreen).stopPlayback) {
+                    // 手机竖屏：全屏返回顶部小窗并继续播放；平板/横屏仍按旧逻辑停止播放并退出全屏。
+                    val keepPlaying = container?.hasClaimedPlayback() == true &&
+                        WindowSize.shouldLockPortrait(resources.configuration.smallestScreenWidthDp)
+                    if (keepPlaying) {
+                        container?.uiState()?.clearOverlays()
+                    } else {
+                        if (container?.onBackPressed() == true) return
                         container?.stopForExitFullscreen()
                     }
-                    vm.onFullScreenToggleRequested(false, playbackFacts())
-                    container?.hideTipOnUiThread()
+                    vm.onFullScreenToggleRequested(false, playbackFacts(), keepPlaying = keepPlaying)
+                    if (!keepPlaying) container?.hideTipOnUiThread()
                 } else {
+                    if (vm.inlinePlayback.value) {
+                        // 小窗态第一次返回：关闭小窗并停止播放、留在详情页；再按一次才退出页面。
+                        if (container?.onBackPressed() == true) return
+                        container?.stopForExitFullscreen()
+                        vm.closeInlinePlayback()
+                        return
+                    }
                     if (vm.backToPreviousTarget()) {
                         pendingEpisodeSync = false
                         return
@@ -339,6 +351,12 @@ class DetailActivity : BaseActivity(), PageHost {
         if (!pendingEpisodeSync) return
         pendingEpisodeSync = false
         vm.syncEpisodeAfterMusicReturn()
+    }
+
+    /** 详情页顶部小窗点击“全屏”按钮：展开为现有全屏播放模式。 */
+    fun expandInlinePlayer() {
+        vm.onFullScreenToggleRequested(true, playbackFacts())
+        if (vm.fullScreen.value) applyFullscreen(true)
     }
 
     fun applyFullscreen(full: Boolean) {

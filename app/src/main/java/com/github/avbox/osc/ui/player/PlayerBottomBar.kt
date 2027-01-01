@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -39,6 +40,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -49,6 +51,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.github.avbox.osc.R
 import com.github.avbox.osc.api.ApiConfig
+import com.github.avbox.osc.ui.DetailActivity
 import com.github.avbox.osc.player.state.PlayerActions
 import com.github.avbox.osc.player.state.PlayerUiState
 import com.github.avbox.osc.util.AppLog
@@ -116,7 +119,7 @@ fun PlayerBottomBar(
             }
         }
 
-        if (portraitActions) {
+        if (portraitActions && !state.previewMode) {
             PlayerActionIcons(
                 actions = actions,
                 modifier = Modifier
@@ -130,7 +133,6 @@ fun PlayerBottomBar(
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(end = if (state.previewMode) 44.dp else 0.dp),
         ) {
             if (state.previewMode) {
                 PreviewPlayPauseButton(state, actions)
@@ -155,6 +157,20 @@ fun PlayerBottomBar(
                     maxLines = 1,
                     modifier = Modifier.widthIn(min = 48.dp),
                 )
+            }
+            if (state.previewMode) {
+                val detailActivity = LocalContext.current.findActivityOrNull() as? DetailActivity
+                if (detailActivity != null) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_detail_fullscreen),
+                        contentDescription = stringResource(R.string.detail_inline_fullscreen),
+                        tint = Color.White,
+                        modifier = Modifier
+                            .size(40.dp)
+                            .padding(9.dp)
+                            .playerPressEffect(onTap = { detailActivity.expandInlinePlayer() }),
+                    )
+                }
             }
         }
 
