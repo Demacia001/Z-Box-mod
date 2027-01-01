@@ -292,10 +292,10 @@ internal fun DetailHero(
                     descriptionExpanded = descriptionExpanded,
                     onToggleDescription = { descriptionExpanded = !descriptionExpanded },
                     onPlay = onPlay,
-                    followed = followed,
+                    collected = collected,
                     onMusic = onMusic,
                     onCast = onCast,
-                    onFollow = onFollow,
+                    onCollect = onCollect,
                     captionColor = captionColor,
                     flat = true,
                     modifier = Modifier.padding(top = HeroContentTopPadding),
@@ -382,10 +382,10 @@ internal fun DetailHero(
             descriptionExpanded = descriptionExpanded,
             onToggleDescription = { descriptionExpanded = !descriptionExpanded },
             onPlay = onPlay,
-            followed = followed,
+            collected = collected,
             onMusic = onMusic,
             onCast = onCast,
-            onFollow = onFollow,
+            onCollect = onCollect,
             captionColor = captionColor,
             modifier = Modifier.padding(
                 start = HeroContentHorizontalPadding,
@@ -418,19 +418,6 @@ private fun DetailHeroTopActions(
             fallbackColor = fallbackColor,
         )
         Spacer(Modifier.weight(1f))
-        TopBarActionBox(
-            iconRes = if (collected) R.drawable.ic_tab_collect_filled else R.drawable.ic_tab_collect,
-            contentDescription = stringResource(
-                if (collected) R.string.detail_uncollect else R.string.detail_collect,
-            ),
-            onClick = onCollect,
-            fallbackColor = fallbackColor,
-            tint = if (collected) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.onSurface
-            },
-        )
     }
 }
 
@@ -443,10 +430,10 @@ private fun DetailHeroInfoBlock(
     descriptionExpanded: Boolean,
     onToggleDescription: () -> Unit,
     onPlay: () -> Unit,
-    followed: Boolean,
+    collected: Boolean,
     onMusic: () -> Unit,
     onCast: () -> Unit,
-    onFollow: () -> Unit,
+    onCollect: () -> Unit,
     captionColor: Color,
     flat: Boolean = false,
     modifier: Modifier = Modifier,
@@ -497,10 +484,10 @@ private fun DetailHeroInfoBlock(
             )
         }
         DetailActionRow(
-            followed = followed,
+            collected = collected,
             onMusic = onMusic,
             onCast = onCast,
-            onFollow = onFollow,
+            onCollect = onCollect,
             modifier = Modifier.padding(top = HeroButtonRowSpacing),
         )
     }
@@ -508,10 +495,10 @@ private fun DetailHeroInfoBlock(
 
 @Composable
 internal fun DetailActionRow(
-    followed: Boolean,
+    collected: Boolean,
+    onCollect: () -> Unit,
     onMusic: () -> Unit,
     onCast: () -> Unit,
-    onFollow: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -519,6 +506,14 @@ internal fun DetailActionRow(
         horizontalArrangement = Arrangement.spacedBy(HeroCircleButtonSpacing),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        HeroCircleButton(
+            iconRes = if (collected) R.drawable.ic_tab_collect_filled else R.drawable.ic_tab_collect,
+            contentDescription = stringResource(
+                if (collected) R.string.detail_uncollect else R.string.detail_collect,
+            ),
+            selected = collected,
+            onClick = onCollect,
+        )
         HeroCircleButton(
             iconRes = R.drawable.ic_detail_music_player,
             contentDescription = stringResource(R.string.detail_music_player),
@@ -530,12 +525,6 @@ internal fun DetailActionRow(
             contentDescription = stringResource(R.string.common_cast),
             selected = false,
             onClick = onCast,
-        )
-        HeroCircleButton(
-            iconRes = R.drawable.ic_tab_following,
-            contentDescription = stringResource(R.string.tab_following),
-            selected = followed,
-            onClick = onFollow,
         )
     }
 }
