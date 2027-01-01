@@ -363,7 +363,12 @@ class DetailActivity : BaseActivity(), PageHost {
      * @return true 表示已按“关闭小窗”处理；false 表示当前不是小窗态（如全屏/普通预览），交由通用返回逻辑。
      */
     fun onInlineCloseRequested(): Boolean {
-        if (!vm.inlinePlayback.value || vm.fullScreen.value) return false
+        // 全屏进入/退出转场进行中时交给返回回调的转场分支处理，避免与全屏动画竞争。
+        if (!vm.inlinePlayback.value || vm.fullScreen.value ||
+            vm.enteringFullscreen.value || vm.exitingFullscreen.value
+        ) {
+            return false
+        }
         closeInlinePlayer()
         return true
     }

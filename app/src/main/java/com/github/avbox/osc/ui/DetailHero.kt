@@ -6,6 +6,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
@@ -537,6 +539,139 @@ internal fun DetailActionRow(
             selected = followed,
             onClick = onFollow,
         )
+    }
+}
+
+/**
+ * 顶部小窗播放时使用的紧凑信息头部：小海报 + 标题 + 评分/元信息 + 简介，
+ * 下方仅保留“收藏 / 投屏”两个操作。不放置返回按钮，返回统一由小窗左上角叉号负责。
+ */
+@Composable
+internal fun CompactDetailHeader(
+    title: String,
+    altTitle: String?,
+    picture: String?,
+    year: Int,
+    area: String?,
+    type: String?,
+    description: String?,
+    collected: Boolean,
+    onCollect: () -> Unit,
+    onCast: () -> Unit,
+    vm: DetailViewModel,
+    modifier: Modifier = Modifier,
+) {
+    val detail = rememberTmdbDetail(vm, title, altTitle, year)
+    val ratingText = detail?.rating?.takeIf { it > 0.0 }
+        ?.let { String.format(Locale.US, "%.1f", it) }
+    val types = type.orEmpty()
+        .split(TypeSeparators)
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .joinToString(MetaSeparator)
+    val metaText = listOfNotNull(
+        year.takeIf { it > 0 }?.toString(),
+        area?.takeIf { it.isNotBlank() },
+        types.takeIf { it.isNotEmpty() },
+    ).joinToString(MetaSeparator)
+    val descriptionText = detail?.overview?.takeIf { it.isNotBlank() }
+        ?: description?.takeIf { it.isNotBlank() }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            AsyncImage(
+                model = picture,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .width(92.dp)
+                    .aspectRatio(2f / 3f)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (ratingText != null) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_tab_collect_filled),
+                            contentDescription = null,
+                            tint = HeroRatingStarColor,
+                            modifier = Modifier.size(HeroRatingIconSize),
+                        )
+                        Text(
+                            text = ratingText,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            modifier = Modifier.padding(start = 3.dp),
+                        )
+                    }
+                    if (metaText.isNotEmpty()) {
+                        Text(
+                            text = if (ratingText != null) MetaSeparator + metaText else metaText,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .weight(1f, fill = false)
+                                .padding(start = if (ratingText != null) 6.dp else 0.dp),
+                        )
+                    }
+                }
+                if (!descriptionText.isNullOrEmpty()) {
+                    Text(
+                        text = descriptionText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            HeroCircleButton(
+                iconRes = if (collected) R.drawable.ic_tab_collect_filled else R.drawable.ic_tab_collect,
+                contentDescription = stringResource(
+                    if (collected) R.string.detail_uncollect else R.string.detail_collect,
+                ),
+                selected = collected,
+                onClick = onCollect,
+            )
+            HeroCircleButton(
+                iconRes = R.drawable.ic_detail_cast,
+                contentDescription = stringResource(R.string.common_cast),
+                selected = false,
+                onClick = onCast,
+            )
+        }
     }
 }
 

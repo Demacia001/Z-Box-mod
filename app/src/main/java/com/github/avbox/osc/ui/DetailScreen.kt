@@ -261,6 +261,8 @@ fun DetailScreen(activity: DetailActivity, vm: DetailViewModel) {
                 .onSizeChanged { slideWidthPx = it.width.toFloat() }
                 .background(MaterialTheme.colorScheme.surface),
         ) {
+            // 顶部小窗播放时详情区使用纯色底，避免模糊海报背景让紧凑信息行文字对比不足；退出小窗后恢复海报背景。
+            if (!inlinePlayer) {
             if (flatHero) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     Box(modifier = Modifier.fillMaxSize().layerBackdrop(pageBackdrop)) {
@@ -301,6 +303,7 @@ fun DetailScreen(activity: DetailActivity, vm: DetailViewModel) {
                         }
                     },
                 )
+            }
             }
 
             Box(
@@ -349,6 +352,7 @@ fun DetailScreen(activity: DetailActivity, vm: DetailViewModel) {
                                             activity = activity,
                                             vm = vm,
                                             listState = listState,
+                                            inlinePlayback = inlinePlayer,
                                             onPosterPic = { backdropPic = it },
                                             onSeed = { argb -> if (argb != null) backdropSeed = argb },
                                         )
