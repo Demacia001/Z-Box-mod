@@ -117,10 +117,9 @@ class DetailActivity : BaseActivity(), PageHost {
                     if (!keepPlaying) container?.hideTipOnUiThread()
                 } else {
                     if (vm.inlinePlayback.value) {
-                        // 小窗态第一次返回：关闭小窗并停止播放、留在详情页；再按一次才退出页面。
-                        if (container?.onBackPressed() == true) return
-                        container?.stopForExitFullscreen()
-                        vm.closeInlinePlayback()
+                        // 小窗态返回/叉号：直接关闭小窗并停止播放、留在详情页；再按一次才退出页面。
+                        // 小窗已隐藏弹幕/字幕/音轨等面板入口，选集等底部弹层会由其自身返回回调优先处理，不会走到这里。
+                        closeInlinePlayer()
                         return
                     }
                     if (vm.backToPreviousTarget()) {
@@ -357,6 +356,27 @@ class DetailActivity : BaseActivity(), PageHost {
     fun expandInlinePlayer() {
         vm.onFullScreenToggleRequested(true, playbackFacts())
         if (vm.fullScreen.value) applyFullscreen(true)
+    }
+
+    /**
+     * 播放器左上角叉号调用：顶部小窗播放中时直接关闭小窗并停止播放、留在详情页。
+     * @return true 表示已按“关闭小窗”处理；false 表示当前不是小窗态（如全屏/普通预览），交由通用返回逻辑。
+     */
+    fun onInlineCloseRequested(): Boolean {
+        if (!vm.inlinePlayback.value || vm.fullScreen.value) return false
+        closeInlinePlayer()
+        return true
+    }
+
+    /** 关闭顶部小窗：收起播放器覆盖层、停止播放并退出小窗状态，详情页保持在当前位置。 */
+    private fun closeInlinePlayer() {
+        val container = playContainer
+        container?.uiState()?.let {
+            it.clearOverlays()
+            it.updateIsClickBackBtn(false)
+        }
+        container?.stopForExitFullscreen()
+        vm.closeInlinePlayback()
     }
 
     fun applyFullscreen(full: Boolean) {
