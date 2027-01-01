@@ -16,8 +16,8 @@ android {
         applicationId = "com.github.zbox.osc"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 636
-        versionName = "6.3.6"
+        versionCode = 603
+        versionName = "6.0.3"
         multiDexEnabled = true
         ndk {
             abiFilters += setOf("arm64-v8a")
